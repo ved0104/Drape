@@ -1,5 +1,7 @@
 # Drape
 
+[Live site](https://drape-jade.vercel.app) · [Try the demo](https://drape-jade.vercel.app/demo)
+
 Drape is a personal wardrobe app. Photograph clothes, organize them by category and color, and combine pieces into saved outfits.
 
 ## Explore the app
@@ -55,6 +57,7 @@ Restart the server after editing the environment. Sign in at `/login`. The first
 | --- | --- |
 | `npm run lint` | Check application code |
 | `npm run build` | Compile and type-check a production build |
+| `npm test` | Check the running server at localhost:3000 or the origin supplied via `TEST_URL` |
 | `npm start` | Serve the production build locally |
 
 The Next.js App Router serves the interface and API. MongoDB stores account balances and orders in `accounts`, and user-owned photos, wardrobe entries and preferences in `records`. The API checks the signed-in account when reading or changing private data.
