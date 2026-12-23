@@ -1,0 +1,17 @@
+.env*
+.openai
+.wrangler
+.sites-runtime
+.vinext
+worker
+vendor
+examples
+scripts
+lib
+components
+hooks
+db
+drizzle*
+vite.config.ts
+cloudflare-env.d.ts
+work
