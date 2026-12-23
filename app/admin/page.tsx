@@ -1,3 +1,4 @@
+import { hordeEnabled } from "../horde";
 import { aiEnabled } from "../gemini";
 import { Header } from "../header";
 import { currentUser } from "../auth";
@@ -11,7 +12,13 @@ export default async function Admin() {
         {user?.admin ? (
           <>
             <p>
-              Gemini photo edits, descriptions and style analysis ·{" "}
+              Stable Horde photo edits ·{" "}
+              {hordeEnabled
+                ? "Server key configured"
+                : "Registered key required"}
+            </p>
+            <p>
+              Gemini descriptions and style analysis ·{" "}
               {aiEnabled ? "Server key configured" : "Server key required"}
             </p>
           </>

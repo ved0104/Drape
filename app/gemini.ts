@@ -3,7 +3,6 @@ import { z } from "zod";
 const env = process.env;
 const key = env.GEMINI_API_KEY?.trim();
 export const aiEnabled = Boolean(key);
-const imageModel = env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-image";
 const textModel = env.GEMINI_TEXT_MODEL?.trim() || "gemini-3.1-flash-lite";
 
 export class GeminiError extends Error {
@@ -24,9 +23,6 @@ const schema = z.object({
               z.object({
                 thought: z.boolean().optional(),
                 text: z.string().optional(),
-                inlineData: z
-                  .object({ mimeType: z.string(), data: z.string() })
-                  .optional(),
               }),
             ),
           })
@@ -38,13 +34,9 @@ const schema = z.object({
   promptFeedback: z.object({ blockReason: z.string().optional() }).optional(),
 });
 
-async function generate(
-  prompt: string,
-  images: Uint8Array[],
-  imageOutput: boolean,
-) {
+async function generate(prompt: string, images: Uint8Array[]) {
   if (!key) throw new GeminiError("Google AI Studio is not configured.", 503);
-  const model = imageOutput ? imageModel : textModel;
+  const model = textModel;
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" +
       encodeURIComponent(model) +
@@ -52,7 +44,7 @@ async function generate(
     {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(imageOutput ? 75000 : 20000),
+      signal: AbortSignal.timeout(20000),
       body: JSON.stringify({
         contents: [
           {
@@ -68,12 +60,7 @@ async function generate(
             ],
           },
         ],
-        generationConfig: imageOutput
-          ? {
-              responseModalities: ["IMAGE"],
-              imageConfig: { aspectRatio: "1:1" },
-            }
-          : { responseMimeType: "application/json" },
+        generationConfig: { responseMimeType: "application/json" },
       }),
     },
   ).catch(() => {
@@ -121,38 +108,8 @@ async function generate(
   return candidate?.content?.parts.filter((p) => !p.thought) ?? [];
 }
 
-export async function editGarment(photo: Uint8Array) {
-  const parts = await generate(
-    "Edit the supplied garment photo into an upright catalog flat lay. Correct rotation, smooth wrinkles and remove the background, people and hangers. Center the entire item against #f6f6f6 with generous margins. Preserve its color, pattern, logos, texture, shape and seams. No extra text.",
-    [photo],
-    true,
-  );
-  const image = parts.find((part) => part.inlineData?.data)?.inlineData;
-  if (
-    !image ||
-    !["image/png", "image/jpeg", "image/webp"].includes(image.mimeType)
-  )
-    throw new GeminiError(
-      "Gemini returned no image. Try a clearer garment photo.",
-      422,
-    );
-  const bytes = Buffer.from(image.data, "base64");
-  if (!bytes.length || bytes.length > 4400000)
-    throw new GeminiError(
-      "The edited image could not be delivered. Use the original or try a simpler photo.",
-      422,
-    );
-  return new Response(new Uint8Array(bytes), {
-    headers: {
-      "Content-Type": image.mimeType,
-      "Cache-Control": "private, no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-}
-
 export async function describeImages(prompt: string, images: Uint8Array[]) {
-  const parts = await generate(prompt, images, false);
+  const parts = await generate(prompt, images);
   const text = parts.map((p) => p.text || "").join("");
   if (!text) throw new GeminiError("Gemini returned no description.", 422);
   return JSON.parse(text);

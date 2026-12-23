@@ -19,7 +19,7 @@ export default function Pricing() {
           <section>
             <h2>Optional photo edits</h2>
             <p>
-              Drape uses Google Gemini for optional photo edits. No additional
+              Drape uses Stable Horde for optional photo edits. No additional
               sign-in is needed. You can always keep the original photo.
             </p>
           </section>

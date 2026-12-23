@@ -5,6 +5,7 @@ type Account = {
   _id: string;
   captionTimes: number[];
   editTimes: number[];
+  jobs?: { id: string; remote: string; created: number }[];
 };
 type Entry = {
   _id: string;

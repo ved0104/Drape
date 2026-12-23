@@ -1,6 +1,13 @@
 import { caption } from "../caption";
 import { currentUser } from "../auth";
-import { aiEnabled, editGarment, describeImages, GeminiError } from "../gemini";
+import {
+  hordeEnabled,
+  submitEdit,
+  checkEdit,
+  cancelEdit,
+  HordeError,
+} from "../horde";
+import { aiEnabled, describeImages, GeminiError } from "../gemini";
 import { account, database, photo } from "../db";
 import { Binary } from "mongodb";
 export const maxDuration = 90;
@@ -52,6 +59,7 @@ export async function GET(req: Request) {
       email: u.email,
       admin,
       ai: aiEnabled,
+      photoEditing: hordeEnabled,
       Instagram: admin && !!e.INSTAGRAM_TOKEN,
       Pinterest: admin && !!e.PINTEREST_TOKEN,
       records: rows.map((r) => ({ ...r.data, id: r._id })),
@@ -87,14 +95,19 @@ export async function POST(req: Request) {
     )
       return err("Choose a smaller JPEG photo.");
     if (action === "edit") {
-      if (!aiEnabled) return err("Google AI Studio is not configured.", 503);
+      if (!hordeEnabled) return err("Stable Horde is not configured.", 503);
       if (!(file instanceof File)) return err("Select a JPEG photo first.");
       await account(uid);
       const { accounts } = database();
       const now = Date.now();
       await accounts.updateOne(
         { _id: uid },
-        { $pull: { editTimes: { $lt: now - 3600000 } } },
+        {
+          $pull: {
+            editTimes: { $lt: now - 3600000 },
+            jobs: { created: { $lt: now - 3600000 } },
+          },
+        },
       );
       const claimed = await accounts.updateOne(
         { _id: uid, "editTimes.9": { $exists: false } },
@@ -102,7 +115,34 @@ export async function POST(req: Request) {
       );
       if (!claimed.modifiedCount)
         return err("Photo edit limit reached. Try again in an hour.", 429);
-      return await editGarment(new Uint8Array(await file.arrayBuffer()));
+      const remote = await submitEdit(new Uint8Array(await file.arrayBuffer()));
+      const id = crypto.randomUUID();
+      await accounts.updateOne(
+        { _id: uid },
+        { $push: { jobs: { id, remote, created: now } } },
+      );
+      return json({ id }, 202);
+    }
+    if (action === "checkEdit" || action === "cancelEdit") {
+      const id = String(f.get("job"));
+      const { accounts } = database();
+      const row = await accounts.findOne(
+        { _id: uid, "jobs.id": id },
+        { projection: { jobs: 1 } },
+      );
+      const job = row?.jobs?.find((item) => item.id === id);
+      if (!job || job.created < Date.now() - 3600000)
+        return err("Edit not found.", 404);
+      if (action === "cancelEdit") {
+        await cancelEdit(job.remote);
+      } else {
+        const result = await checkEdit(job.remote);
+        if (!(result instanceof Response)) return json(result, 202);
+        await accounts.updateOne({ _id: uid }, { $pull: { jobs: { id } } });
+        return result;
+      }
+      await accounts.updateOne({ _id: uid }, { $pull: { jobs: { id } } });
+      return json({ ok: true });
     }
     const admin = u.admin;
     if (["Instagram", "Pinterest", "style"].includes(String(action))) {
@@ -217,7 +257,8 @@ export async function POST(req: Request) {
       ...(failed ? { descriptionFailed: true } : {}),
     });
   } catch (cause) {
-    if (cause instanceof GeminiError) return err(cause.message, cause.status);
+    if (cause instanceof GeminiError || cause instanceof HordeError)
+      return err(cause.message, cause.status);
     return err("Could not complete this operation. Please retry.", 500);
   }
 }

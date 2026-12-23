@@ -40,7 +40,8 @@ Restart the server after editing the environment. Sign in at `/login`. The first
 
 ## Optional integrations
 
-- **Google AI Studio** powers photo edits, descriptions and style analysis. Set `GEMINI_API_KEY` on the server. The optional `GEMINI_IMAGE_MODEL` and `GEMINI_TEXT_MODEL` settings override the defaults in `.env.example`. Enable access to [Gemini image editing](https://ai.google.dev/gemini-api/docs/image-generation) and check project billing before making edits.
+- **Stable Horde** handles garment edits. Set a registered `HORDE_API_KEY` on the server. Anonymous keys are disabled. Photos go to community workers, with trusted workers requested and dataset sharing disabled. Drape checks the queue for up to ten minutes. You can cancel a pending edit.
+- **Google AI Studio** powers descriptions and style analysis. Set `GEMINI_API_KEY` on the server and optionally override `GEMINI_TEXT_MODEL`. This is independent of photo editing.
 - **Photo editing** runs when you select Edit. You can restore the original before saving. Drape limits requests to 10 photo edits and 30 automatic descriptions per account per hour. Manual saves work independently.
 - **Descriptions** combine a photo caption with your entered details when you save a piece.
 - **Inspiration imports** use optional Instagram and Pinterest tokens for the administrator.

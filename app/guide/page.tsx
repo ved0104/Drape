@@ -13,9 +13,9 @@ export default function Guide() {
         </p>
         <h2>Prepare a photo</h2>
         <p>
-          Use Nano Banana for a clean flat lay or keep the original. Add details
-          if you like. On save, the model combines a photo caption with your
-          entries to write a description. You can turn this off.
+          Select Edit to queue a Stable Horde flat lay or keep the original. Add
+          details if you like. On save, the model combines a photo caption with
+          your entries to write a description. You can turn this off.
         </p>
         <h2>Share your wardrobe</h2>
         <p>

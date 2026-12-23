@@ -187,6 +187,7 @@ async function post(
   extra?: string[],
   items?: string,
   describe?: boolean,
+  job?: string,
 ) {
   if (location.pathname === "/demo") {
     if (!x || !["save", "delete"].includes(action))
@@ -213,6 +214,7 @@ async function post(
   }
   const f = new FormData();
   f.set("action", action);
+
   if (describe !== undefined) f.set("describe", describe ? "1" : "0");
   if (x) {
     if (x.id && !x.id.startsWith("s")) f.set("id", x.id);
@@ -221,12 +223,21 @@ async function post(
   if (file) f.set("file", file, "image.jpg");
   extra?.forEach((id) => f.append("refs", id));
   if (items) f.set("items", items);
+  return sendForm(f);
+}
+async function sendForm(f: FormData) {
+  const action = f.get("action");
   const r = await fetch("/api", {
     method: "POST",
     body: f,
     headers: { "x-drape": "1" },
   });
-  if (action === "edit" && r.ok) return r.blob();
+  if (
+    action === "checkEdit" &&
+    r.status === 200 &&
+    r.headers.get("content-type") === "image/jpeg"
+  )
+    return r.blob();
   const d = await r
     .json()
     .catch(() => ({ error: "Request failed. Please try again." }));
@@ -283,6 +294,7 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
       error?: string;
       admin?: boolean;
       ai?: boolean;
+      photoEditing?: boolean;
       [key: string]: unknown;
     }>({}),
     [records, R] = useState<Item[]>([]),
@@ -304,6 +316,7 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
     [vibe, V] = useState("Everyday"),
     [social, J] = useState<string[]>([]),
     [menu, G] = useState(false);
+  const stopEdit = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function tell(t: string) {
     N(t);
@@ -412,6 +425,43 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
     } finally {
       W("");
     }
+  }
+  async function editPhoto(source: Blob) {
+    const { id } = await post("edit", undefined, source);
+    const query = (action: "checkEdit" | "cancelEdit") => {
+      const form = new FormData();
+      form.set("action", action);
+      form.set("job", id);
+      return sendForm(form);
+    };
+    const deadline = Date.now() + 10 * 60 * 1000;
+    stopEdit.current = false;
+    W("Waiting for a worker");
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 4000));
+      if (stopEdit.current) break;
+      const progress = await query("checkEdit");
+      if (progress instanceof Blob) {
+        if (!stopEdit.current) {
+          B((await resize(progress)).file);
+          tell("Edited photo ready");
+        }
+        return;
+      }
+      W(
+        !progress.possible
+          ? "Waiting for a worker"
+          : progress.position > 0
+            ? "Queue position " +
+              progress.position +
+              (progress.seconds ? " · about " + progress.seconds + "s" : "")
+            : "Editing photo",
+      );
+    }
+    await query("cancelEdit");
+    tell(
+      stopEdit.current ? "Edit canceled" : "Queue timed out. Try again later.",
+    );
   }
   async function save(x: Item, file?: Blob, describe?: boolean) {
     const y: Item = await post("save", x, file, undefined, undefined, describe);
@@ -1203,19 +1253,36 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                   <>
                     <button
                       className="wide"
-                      disabled={!!busy || !account.ai}
+                      disabled={!!busy || !account.photoEditing}
                       onClick={() =>
-                        work("Editing photo", async () => {
-                          const blob = await post("edit", undefined, photo);
-                          B((await resize(blob)).file);
-                          tell("Edited photo ready");
-                        })
+                        work("Submitting photo", () => editPhoto(photo))
                       }
                     >
                       <Sparkles />
                       Edit
                     </button>
-                    {!account.ai && (
+                    {busy &&
+                      /^(Queue position|Waiting for a worker|Editing photo)/.test(
+                        busy,
+                      ) && (
+                        <button
+                          className="wide"
+                          onClick={() => {
+                            stopEdit.current = true;
+                            W("Canceling edit");
+                          }}
+                        >
+                          Cancel edit
+                        </button>
+                      )}
+                    {account.photoEditing && (
+                      <p>
+                        Stable Horde processes edits on community computers.
+                        Only submit photos you’re comfortable sharing with a
+                        worker.
+                      </p>
+                    )}
+                    {!account.photoEditing && (
                       <p role="status">
                         Photo editing is awaiting server configuration.
                       </p>
