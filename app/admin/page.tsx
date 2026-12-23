@@ -1,3 +1,4 @@
+import { aiEnabled } from "../gemini";
 import { Header } from "../header";
 import { currentUser } from "../auth";
 export default async function Admin() {
@@ -9,12 +10,9 @@ export default async function Admin() {
         <h1>AI settings</h1>
         {user?.admin ? (
           <>
-            <p>Garment photo edits use the viewer’s own Puter account.</p>
             <p>
-              Descriptions and style analysis ·{" "}
-              {process.env.OPENAI_API_KEY
-                ? "Server key configured"
-                : "Server key required"}
+              Gemini photo edits, descriptions and style analysis ·{" "}
+              {aiEnabled ? "Server key configured" : "Server key required"}
             </p>
           </>
         ) : (

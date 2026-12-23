@@ -10,7 +10,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint app",
-    "test": "node --test tests/smoke.mjs"
+    "test": "node --test tests/smoke.mjs",
+    "test:ai": "node --experimental-strip-types --test tests/gemini.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.31.0",

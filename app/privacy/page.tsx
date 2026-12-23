@@ -14,12 +14,11 @@ export default function Privacy() {
         </p>
         <h2>Optional processing</h2>
         <p>
-          Nano Banana edits send a selected photo to Puter and its model
-          provider. Puter sign-in and charges may apply. When AI descriptions
-          are enabled, the vision service receives your photo, garment details
-          and optional description. Style analysis sends selected references and
-          wardrobe details. Disable automatic descriptions and skip edits to
-          keep uploads manual.
+          Drape sends the selected photo to Google Gemini when you request an
+          edit. When AI descriptions are enabled, Gemini receives your photo,
+          garment details and optional description. Style analysis sends
+          selected references and wardrobe details. Disable automatic
+          descriptions and skip edits to keep uploads manual.
         </p>
         <h2>Sharing</h2>
         <p>

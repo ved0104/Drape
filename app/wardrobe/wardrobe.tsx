@@ -1,6 +1,6 @@
 "use client";
 import { signOut } from "next-auth/react";
-import Nano from "./nano";
+
 import { useState, useEffect, useRef } from "react";
 import {
   Heart,
@@ -24,7 +24,6 @@ import {
   Bookmark,
   Layers,
   Camera,
-  LogOut,
   Menu,
 } from "lucide-react";
 type Item = {
@@ -227,7 +226,10 @@ async function post(
     body: f,
     headers: { "x-drape": "1" },
   });
-  const d = await r.json();
+  if (action === "edit" && r.ok) return r.blob();
+  const d = await r
+    .json()
+    .catch(() => ({ error: "Request failed. Please try again." }));
   if (!r.ok) throw Error(d.error);
   return d;
 }
@@ -1046,27 +1048,35 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                     Show sample wardrobe
                   </label>
                 )}
-                <button
-                  className="primary wide"
-                  disabled={!!busy || !draft.name.trim()}
-                  onClick={() =>
-                    work("Saving", async () => {
-                      await save(draft);
-                      M("");
-                      tell("Profile saved");
-                    })
-                  }
-                >
-                  Save profile
-                </button>
-                {preview ? (
-                  <a href="/login">Sign in with Google</a>
-                ) : (
-                  <button onClick={() => signOut({ callbackUrl: "/" })}>
-                    <LogOut />
-                    Sign out
+                <div className="profileActions">
+                  <button
+                    className="primary"
+                    disabled={!!busy || !draft.name.trim()}
+                    onClick={() =>
+                      work("Saving", async () => {
+                        await save(draft);
+                        M("");
+                        tell("Profile saved");
+                      })
+                    }
+                  >
+                    Save profile
                   </button>
-                )}
+                  {preview ? (
+                    <a className="primary" href="/login">
+                      Sign in
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={!!busy}
+                      onClick={() => signOut({ callbackUrl: "/" })}
+                    >
+                      Sign out
+                    </button>
+                  )}
+                </div>
               </>
             )}
             {["Instagram", "Pinterest"].includes(modal) && (
@@ -1191,16 +1201,25 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                 )}
                 {!preview && photo && draft.kind === "piece" && (
                   <>
-                    <Nano
-                      photo={photo}
-                      disabled={!!busy}
-                      run={work}
-                      apply={async (blob) => {
-                        const next = await resize(blob);
-                        B(next.file);
-                        tell("Edited photo ready");
-                      }}
-                    />
+                    <button
+                      className="wide"
+                      disabled={!!busy || !account.ai}
+                      onClick={() =>
+                        work("Editing photo", async () => {
+                          const blob = await post("edit", undefined, photo);
+                          B((await resize(blob)).file);
+                          tell("Edited photo ready");
+                        })
+                      }
+                    >
+                      <Sparkles />
+                      Edit
+                    </button>
+                    {!account.ai && (
+                      <p role="status">
+                        Photo editing is awaiting server configuration.
+                      </p>
+                    )}
                     {original && photo !== original && (
                       <button
                         className="wide"

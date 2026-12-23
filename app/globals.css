@@ -959,3 +959,16 @@ footer a:hover,
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+.profileActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.profileActions .primary {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 6px;
+  white-space: normal;
+}

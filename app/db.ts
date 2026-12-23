@@ -4,6 +4,7 @@ let client: MongoClient | undefined;
 type Account = {
   _id: string;
   captionTimes: number[];
+  editTimes: number[];
 };
 type Entry = {
   _id: string;
@@ -30,7 +31,7 @@ export function database() {
 export async function account(_id: string) {
   return (await database().accounts.findOneAndUpdate(
     { _id },
-    { $setOnInsert: { _id, captionTimes: [] } },
+    { $setOnInsert: { _id, captionTimes: [], editTimes: [] } },
     { upsert: true, returnDocument: "after" },
   ))!;
 }

@@ -19,9 +19,8 @@ export default function Pricing() {
           <section>
             <h2>Optional photo edits</h2>
             <p>
-              Nano Banana runs through your own Puter account. Puter sets its
-              usage limits and may charge for edits. You can always keep your
-              original photo.
+              Drape uses Google Gemini for optional photo edits. No additional
+              sign-in is needed. You can always keep the original photo.
             </p>
           </section>
         </div>

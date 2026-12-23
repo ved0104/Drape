@@ -40,8 +40,9 @@ Restart the server after editing the environment. Sign in at `/login`. The first
 
 ## Optional integrations
 
-- **Photo editing** uses [Puter.js and Nano Banana](https://developer.puter.com/tutorials/free-unlimited-nano-banana-api/) in the browser. The person editing signs in with Puter and covers any charges. No application image API key is required.
-- **Descriptions** use the server vision key and text model in the environment template. On save the model captions the image and combines it with the entered details. The app limits generation to 30 attempts per account per hour. Manual saves work independently.
+- **Google AI Studio** powers photo edits, descriptions and style analysis. Set `GEMINI_API_KEY` on the server. The optional `GEMINI_IMAGE_MODEL` and `GEMINI_TEXT_MODEL` settings override the defaults in `.env.example`. Enable access to [Gemini image editing](https://ai.google.dev/gemini-api/docs/image-generation) and check project billing before making edits.
+- **Photo editing** runs when you select Edit. You can restore the original before saving. Drape limits requests to 10 photo edits and 30 automatic descriptions per account per hour. Manual saves work independently.
+- **Descriptions** combine a photo caption with your entered details when you save a piece.
 - **Inspiration imports** use optional Instagram and Pinterest tokens for the administrator.
 
 ## Share a wardrobe
