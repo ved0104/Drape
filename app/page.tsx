@@ -1,6 +1,6 @@
 import { currentUser } from "./auth";
 import { Header } from "./header";
-import { plan } from "./plan";
+
 import { Camera, Layers, Bookmark, LockKeyhole } from "lucide-react";
 export const dynamic = "force-dynamic";
 export default async function Landing() {
@@ -28,7 +28,7 @@ export default async function Landing() {
               <a href="/demo">Try the demo</a>
             </div>
             <small>
-              <LockKeyhole /> First {plan.trial} AI garment edits free
+              <LockKeyhole /> Private until you choose to share
             </small>
           </div>
           <div className="display" aria-label="Example outfit">

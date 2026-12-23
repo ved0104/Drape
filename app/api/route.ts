@@ -1,6 +1,6 @@
-import { reserve, finish, ready, payment } from "../billing";
+import { caption } from "../caption";
 import { currentUser } from "../auth";
-import { account, database, photo } from "../db";
+import { database, photo } from "../db";
 import { Binary } from "mongodb";
 export const maxDuration = 90;
 import { z } from "zod";
@@ -42,26 +42,15 @@ export async function GET(req: Request) {
         : err("Missing photo", 404);
     }
     const db = database();
-    const [user, rows, requests] = await Promise.all([
-      account(owner),
-      db.records
-        .find({ owner }, { projection: { photo: 0 } })
-        .sort({ created: -1 })
-        .toArray(),
-      admin ? db.accounts.countDocuments({ requested: true }) : 0,
-    ]);
+    const rows = await db.records
+      .find({ owner }, { projection: { photo: 0, caption: 0 } })
+      .sort({ created: -1 })
+      .toArray();
     return json({
       name: u.displayName,
       email: u.email,
       admin,
       ai: !!e.OPENAI_API_KEY,
-      requests,
-      credits: user.credits,
-      checkout: ready(e),
-      pending: user.orders
-        .filter((o) => !o.paid)
-        .slice(-5)
-        .map((o) => o.id),
       Instagram: admin && !!e.INSTAGRAM_TOKEN,
       Pinterest: admin && !!e.PINTEREST_TOKEN,
       records: rows.map((r) => ({ ...r.data, id: r._id })),
@@ -82,7 +71,7 @@ export async function POST(req: Request) {
   )
     return err("Invalid origin", 403);
   const uid = u.userId;
-  let ticket: string | null = null;
+
   try {
     const f = await req.formData(),
       action = f.get("action"),
@@ -97,21 +86,8 @@ export async function POST(req: Request) {
     )
       return err("Choose a smaller JPEG photo.");
     const admin = u.admin;
-    if (action === "request") {
-      await account(uid);
-      await database().accounts.updateOne(
-        { _id: uid },
-        { $set: { requested: true } },
-      );
-      return json({ ok: true });
-    }
-    if (action === "order" || action === "verify" || action === "confirm") {
-      if (admin) return err("Administrators do not need credits.");
-      const out = await payment(e, uid, action, f);
-      return out.error ? err(out.error) : json(out);
-    }
-    if (["Instagram", "Pinterest", "edit", "style"].includes(String(action))) {
-      if (!admin && action !== "edit") return err("Owner access required", 403);
+    if (["Instagram", "Pinterest", "style"].includes(String(action))) {
+      if (!admin) return err("Owner access required", 403);
       if (action === "Instagram" || action === "Pinterest") {
         const pin = action === "Pinterest",
           token = pin ? e.PINTEREST_TOKEN : e.INSTAGRAM_TOKEN;
@@ -142,66 +118,26 @@ export async function POST(req: Request) {
       const key = e.OPENAI_API_KEY;
       if (!key) return err("Ask your administrator to activate AI.", 503);
       const headers = { Authorization: "Bearer " + key };
-      if (!admin) {
-        ticket = await reserve(uid);
-        if (!ticket)
-          return err(
-            "Your free edits are used. Visit Pricing to add credits.",
-            402,
-          );
-      }
-      let image = "";
-      if (action === "edit") {
-        if (!(file instanceof File)) return err("Select a photo.");
-        const form = new FormData();
-        for (const [k, v] of Object.entries({
-          model: e.OPENAI_IMAGE_MODEL || "gpt-image-1.5",
-          quality: "low",
-          size: "1024x1024",
-          output_format: "jpeg",
-          prompt:
-            "Produce a photoreal catalog flat lay of only the photographed garment or accessory. Perfectly steamed, symmetrical, front facing, centered on #f6f6f6 with 12% margins. Remove background, hanger, people and clutter. Preserve exact color, seams, logos, patterns, fabric, proportions. No added text.",
-        }))
-          form.set(k, v);
-        form.set("image", file, "item.jpg");
-        const r = await fetch("https://api.openai.com/v1/images/edits", {
-          method: "POST",
-          headers,
-          body: form,
-        });
-        if (!r.ok)
-          return err(
-            "Edit unavailable. Check API access or balance. You can keep the original.",
-          );
-        const jpeg = (await r.json()).data?.[0]?.b64_json;
-        if (!jpeg) return err("No image was returned. No credit was used.");
-        image = "data:image/jpeg;base64," + jpeg;
-      }
       const input: Record<string, string>[] = [
         {
           type: "input_text",
-          text: image
-            ? "Return only JSON with string keys name (brief product title), color, cat (Tops, Bottoms, Outerwear, Shoes, Accessories, Dresses), note (visible cut, fabric appearance, pattern and suitable season)."
-            : "Study the inspiration photos. Return only JSON with string keys name (short aesthetic), note (under 600 characters of styling advice using available pieces plus one optional gap purchase), color (one dominant color). Closet data: " +
-              String(f.get("items")).slice(0, 3500),
+          text:
+            "Study the inspiration photos. Return only JSON with string keys name (short aesthetic), note (under 600 characters of styling advice using available pieces plus one optional gap purchase), color (one dominant color). Closet data: " +
+            String(f.get("items")).slice(0, 3500),
         },
       ];
-      if (image)
-        input.push({ type: "input_image", image_url: image, detail: "low" });
-      else
-        for (const id of f.getAll("refs").slice(0, 3)) {
-          if (!/^[a-f0-9-]{36}$/.test(String(id))) continue;
-          const bytes = await photo(uid, String(id));
-          if (bytes) {
-            input.push({
-              type: "input_image",
-              image_url:
-                "data:image/jpeg;base64," +
-                Buffer.from(bytes).toString("base64"),
-              detail: "low",
-            });
-          }
+      for (const id of f.getAll("refs").slice(0, 3)) {
+        if (!/^[a-f0-9-]{36}$/.test(String(id))) continue;
+        const bytes = await photo(uid, String(id));
+        if (bytes) {
+          input.push({
+            type: "input_image",
+            image_url:
+              "data:image/jpeg;base64," + Buffer.from(bytes).toString("base64"),
+            detail: "low",
+          });
         }
+      }
       let tags = {};
       try {
         const r = await (
@@ -228,14 +164,9 @@ export async function POST(req: Request) {
           color: data.color,
         });
       } catch {
-        if (!image)
-          return err("Style analysis unavailable. Check your API settings.");
+        return err("Style analysis unavailable. Check your API settings.");
       }
-      if (ticket) {
-        await finish(uid, ticket, true);
-        ticket = null;
-      }
-      return json({ image, tags });
+      return json({ tags });
     }
     const records = database().records;
     const existing = String(f.get("id") || "");
@@ -248,7 +179,39 @@ export async function POST(req: Request) {
     if (action !== "save") return err("Unknown action.");
     const parsed = fields.safeParse(JSON.parse(String(f.get("data"))));
     if (!parsed.success) return err("Check the name and field lengths.");
-    const data = parsed.data;
+    const data: typeof parsed.data & { description?: string } = parsed.data;
+    const bytes =
+      file instanceof File
+        ? new Uint8Array(await file.arrayBuffer())
+        : undefined;
+    let failed = false;
+    let visualCaption: string | undefined;
+    if (data.kind === "piece" && data.sample == null) {
+      const old = existing
+        ? await records.findOne(
+            { _id: existing, owner: uid, "data.kind": "piece" },
+            { projection: { data: 1 } },
+          )
+        : null;
+      if (existing && !old) return err("Item not found.", 404);
+      if (typeof old?.data.description === "string")
+        data.description = old.data.description;
+      if (f.get("describe") === "1") {
+        const source = bytes || (existing ? await photo(uid, existing) : null);
+        const { name, color, cat, note } = data;
+        const result = source
+          ? await caption(uid, source, { name, color, cat, note }).catch(
+              () => null,
+            )
+          : null;
+        if (result) {
+          data.description = result.description;
+          visualCaption = result.caption;
+        } else failed = true;
+      } else if (f.get("describe") === "0") {
+        delete data.description;
+      }
+    }
     const id =
       data.kind === "prefs" ? "prefs-" + uid : existing || crypto.randomUUID();
     const result = await records.updateOne(
@@ -256,9 +219,8 @@ export async function POST(req: Request) {
       {
         $set: {
           data,
-          ...(file instanceof File
-            ? { photo: new Binary(new Uint8Array(await file.arrayBuffer())) }
-            : {}),
+          ...(bytes ? { photo: new Binary(bytes) } : {}),
+          ...(visualCaption ? { caption: visualCaption } : {}),
         },
         $setOnInsert: { created: Date.now() },
       },
@@ -266,10 +228,12 @@ export async function POST(req: Request) {
     );
     if (!result.matchedCount && !result.upsertedCount)
       return err("Item not found.", 404);
-    return json({ ...data, id });
+    return json({
+      ...data,
+      id,
+      ...(failed ? { descriptionFailed: true } : {}),
+    });
   } catch {
     return err("Could not complete this operation. Please retry.", 500);
-  } finally {
-    if (ticket) await finish(uid, ticket, false);
   }
 }

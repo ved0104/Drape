@@ -30,3 +30,31 @@ for (const method of ["GET", "POST"]) {
     assert.match(r.headers.get("cache-control"), /no-store/);
   });
 }
+
+test("Sharing settings require Google sign-in", async () => {
+  const r = await fetch(new URL("/sharing", origin), { redirect: "manual" });
+  assert.equal(r.status, 307);
+  assert.equal(
+    new URL(r.headers.get("location"), origin).searchParams.get("next"),
+    "/sharing",
+  );
+});
+test("Shared wardrobe retains the requested link through sign-in", async () => {
+  const path = "/shared/" + crypto.randomUUID();
+  const r = await fetch(new URL(path, origin), { redirect: "manual" });
+  assert.equal(r.status, 307);
+  assert.equal(
+    new URL(r.headers.get("location"), origin).searchParams.get("next"),
+    path,
+  );
+});
+test("Signed-out viewers cannot load private photos", async () => {
+  const r = await fetch(
+    new URL(
+      "/shared/" + crypto.randomUUID() + "/photo/" + crypto.randomUUID(),
+      origin,
+    ),
+  );
+  assert.equal(r.status, 404);
+  assert.match(r.headers.get("cache-control"), /no-store/);
+});

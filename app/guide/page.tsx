@@ -11,6 +11,18 @@ export default function Guide() {
           wardrobe, choose a category and color, then give it a name you’ll
           remember. Your first piece replaces the samples in your grid.
         </p>
+        <h2>Prepare a photo</h2>
+        <p>
+          Use Nano Banana for a clean flat lay or keep the original. Add details
+          if you like. On save, the model combines a photo caption with your
+          entries to write a description. You can turn this off.
+        </p>
+        <h2>Share your wardrobe</h2>
+        <p>
+          Choose Share wardrobe, enter the viewer’s Google email, grant access
+          and send them the copied link. They can also open Shared with me from
+          the sharing page. Revoke access whenever you like.
+        </p>
         <h2>Build an outfit</h2>
         <p>
           Open Style Studio and select pieces to try together. Tap a piece on

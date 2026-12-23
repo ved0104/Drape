@@ -11,7 +11,7 @@ Drape is a personal wardrobe app. Photograph clothes, organize them by category 
 | `/demo` | Try a sample wardrobe with no account. Changes stay in the current tab. |
 | `/wardrobe` | Manage pieces, favorites, outfits, inspiration and your display name. |
 | `/guide` | Learn the upload and outfit workflows. |
-| `/pricing` | View credit balances and available purchases. |
+| `/pricing` | Check optional image editing costs. |
 | `/admin` | Check service configuration as the designated administrator. |
 
 ## Run locally
@@ -34,15 +34,19 @@ Copy `.env.example` to `.env` if it does not already exist. Keep credentials in 
 1. **MongoDB** — Create a database user with read and write access to the application database. Set `MONGODB_URI` to its connection string, percent-encoding special characters in the password. Set `MONGODB_DB` to the database name. Allow connections from your development and deployment environments.
 2. **Session** — Set `NEXTAUTH_URL` to the site origin, initially `http://localhost:3000`. Generate a separate `NEXTAUTH_SECRET` for each environment with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 3. **Google** — Create a web OAuth client. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register `http://localhost:3000/api/auth/callback/google` and the equivalent URL on your deployment domain. Add test users if the consent screen is in testing.
-4. **Administrator** — Optionally set `ADMIN_EMAIL` to the verified Google address that should have administrator access. This account can run edits without a credit limit.
+4. **Administrator** — Optionally set `ADMIN_EMAIL` to the verified Google address that should have administrator access.
 
 Restart the server after editing the environment. Sign in at `/login`. The first login creates a wardrobe automatically. Select your initials in the header to change your display name.
 
 ## Optional integrations
 
-- **Garment editing and tagging** use the server API key and image and text model settings listed in `.env.example`. Configure provider spending limits before enabling edits. Manual uploads work independently.
-- **Checkout** stays disabled by default. Confirm pricing in `app/plan.ts`, configure Razorpay credentials and test payment capture before enabling `CHECKOUT_ENABLED`.
+- **Photo editing** uses [Puter.js and Nano Banana](https://developer.puter.com/tutorials/free-unlimited-nano-banana-api/) in the browser. The person editing signs in with Puter and covers any charges. No application image API key is required.
+- **Descriptions** use the server vision key and text model in the environment template. On save the model captions the image and combines it with the entered details. The app limits generation to 30 attempts per account per hour. Manual saves work independently.
 - **Inspiration imports** use optional Instagram and Pinterest tokens for the administrator.
+
+## Share a wardrobe
+
+Visit `/sharing` and grant access to a verified Google email. Send the copied link privately or have the recipient open **Shared with me**. Drape does not send email. Revocation stops new page and image requests. Names, photos, generated descriptions and saved outfits are visible to viewers. Original notes, references and account data remain private.
 
 ## Deploy on Vercel
 
@@ -60,4 +64,4 @@ Restart the server after editing the environment. Sign in at `/login`. The first
 | `npm test` | Check the running server at localhost:3000 or the origin supplied via `TEST_URL` |
 | `npm start` | Serve the production build locally |
 
-The Next.js App Router serves the interface and API. MongoDB stores account balances and orders in `accounts`, and user-owned photos, wardrobe entries and preferences in `records`. The API checks the signed-in account when reading or changing private data.
+The Next.js App Router serves the interface and API. MongoDB stores description usage in `accounts`, viewing grants in `invitations`, and user-owned photos, wardrobe entries and preferences in `records`. The API checks the signed-in account when reading or changing private data.

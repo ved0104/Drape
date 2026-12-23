@@ -9,15 +9,25 @@ export default function Privacy() {
         <p>
           Google supplies your account identifier, name and email at sign-in.
           Drape uses a session cookie to recognize you and stores your wardrobe,
-          photos, preferences and credit history in MongoDB under your account
-          identifier.
+          photos, preferences and sharing permissions in MongoDB under your
+          account identifier.
         </p>
         <h2>Optional processing</h2>
         <p>
-          When you request a garment edit, the photo goes to an external AI
-          service for editing and tagging. Style analysis sends selected
-          references and wardrobe details. You can upload and organize pieces
-          manually without using either feature.
+          Nano Banana edits send a selected photo to Puter and its model
+          provider. Puter sign-in and charges may apply. When AI descriptions
+          are enabled, the vision service receives your photo, garment details
+          and optional description. Style analysis sends selected references and
+          wardrobe details. Disable automatic descriptions and skip edits to
+          keep uploads manual.
+        </p>
+        <h2>Sharing</h2>
+        <p>
+          Invited Google accounts can view all current and future pieces,
+          generated descriptions and saved outfits. Generated descriptions may
+          include details you entered. Keep sensitive information out of them.
+          Revoking access blocks further requests but cannot remove copies
+          already saved.
         </p>
         <h2>Your controls</h2>
         <p>

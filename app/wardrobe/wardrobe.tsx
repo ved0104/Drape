@@ -1,6 +1,6 @@
 "use client";
 import { signOut } from "next-auth/react";
-import { send } from "../controls";
+import Nano from "./nano";
 import { useState, useEffect, useRef } from "react";
 import {
   Heart,
@@ -34,6 +34,8 @@ type Item = {
   kind: string;
   cat?: string;
   note?: string;
+  description?: string;
+  descriptionFailed?: boolean;
   color?: string;
   fav?: boolean;
   sample?: number;
@@ -185,6 +187,7 @@ async function post(
   file?: Blob,
   extra?: string[],
   items?: string,
+  describe?: boolean,
 ) {
   if (location.pathname === "/demo") {
     if (!x || !["save", "delete"].includes(action))
@@ -211,6 +214,7 @@ async function post(
   }
   const f = new FormData();
   f.set("action", action);
+  if (describe !== undefined) f.set("describe", describe ? "1" : "0");
   if (x) {
     if (x.id && !x.id.startsWith("s")) f.set("id", x.id);
     f.set("data", JSON.stringify(x));
@@ -270,32 +274,15 @@ const types = [
   ["Bag", "Watch", "Belt", "Sunglasses", "Hat", "Scarf", "Jewelry"],
   ["Dress", "Jumpsuit"],
 ];
-function describe(d: Item, kind: string) {
-  const tip = [
-    "Pair with straight trousers or denim.",
-    "Add a simple top and low-profile shoes.",
-    "Layer over a lightweight top.",
-    "Try with cropped trousers to show the silhouette.",
-    "Use as an accent with a neutral base.",
-    "Pair with minimal accessories.",
-  ][cats.indexOf(d.cat!)];
-  return {
-    ...d,
-    name: [d.color, kind].join(" ").trim(),
-    note:
-      kind + " in " + (d.color || "a neutral shade").toLowerCase() + ". " + tip,
-  };
-}
 export default function Wardrobe({ preview = false }: { preview?: boolean }) {
   const [account, A] = useState<{
-      credits: number;
       name?: string;
       email?: string;
       error?: string;
       admin?: boolean;
       ai?: boolean;
       [key: string]: unknown;
-    }>({ credits: 0 }),
+    }>({}),
     [records, R] = useState<Item[]>([]),
     [page, P] = useState(0),
     [cat, C] = useState("All"),
@@ -304,6 +291,8 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
     [sort, S] = useState("Newest first"),
     [modal, M] = useState(""),
     [draft, D] = useState<Item>({ name: "", kind: "piece" }),
+    [generate, setGenerate] = useState(true),
+    [original, setOriginal] = useState<Blob>(),
     [photo, B] = useState<Blob>(),
     [url, U] = useState(""),
     [queue, T] = useState<File[]>([]),
@@ -324,7 +313,7 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
       Promise.resolve()
         .then(() => {
           R(JSON.parse(sessionStorage.getItem("drape-demo") || "[]"));
-          A({ name: "Guest", credits: 0 });
+          A({ name: "Guest" });
         })
         .catch(() => tell("Enable browser storage to use the demo."));
       return;
@@ -333,7 +322,7 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
       .then((r) => r.json())
       .then((d) => {
         if (d.error) {
-          A({ credits: 0, error: d.error });
+          A({ error: d.error });
           return;
         }
         A(d);
@@ -341,7 +330,6 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
       })
       .catch(() =>
         A({
-          credits: 0,
           error: "Could not load your wardrobe. Refresh to retry.",
         }),
       );
@@ -385,7 +373,7 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
     (x) =>
       (cat === "All" || (cat === "Favorites" ? x.fav : x.cat === cat)) &&
       (!color || x.color === color) &&
-      [x.name, x.cat, x.color, x.note]
+      [x.name, x.cat, x.color, x.note, x.description]
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -423,8 +411,8 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
       W("");
     }
   }
-  async function save(x: Item, file?: Blob) {
-    const y: Item = await post("save", x, file);
+  async function save(x: Item, file?: Blob, describe?: boolean) {
+    const y: Item = await post("save", x, file, undefined, undefined, describe);
     R((old) =>
       old.some((t) => t.id === y.id)
         ? old.map((t) => (t.id === y.id ? y : t))
@@ -433,6 +421,7 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
     return y;
   }
   function add(kind = "piece") {
+    setGenerate(true);
     T([]);
     B(undefined);
     D({ kind, name: "", cat: kind === "piece" ? "Tops" : "" });
@@ -442,6 +431,7 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
     if (!files.length) return;
     const { file, color } = await resize(files[0]);
     T(files.slice(1));
+    setOriginal(file);
     B(file);
     D({
       name: kind === "piece" ? "" : "Style reference",
@@ -454,6 +444,7 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
   function edit(x: Item) {
     B(undefined);
     T([]);
+    setGenerate(!!x.description);
     D(x);
     M(
       x.kind === "ref"
@@ -687,6 +678,11 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
         <div className="intro">
           <div>
             <h1>{title}</h1>
+            {!preview && page === 0 && (
+              <a href="/sharing" className="plain shareLink">
+                Share wardrobe
+              </a>
+            )}
             <p>
               {page < 2
                 ? pieces.length + " items"
@@ -1029,11 +1025,8 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                 <p>{account.email}</p>
                 <div className="row flow">
                   <a href="/pricing">Pricing</a>
-                  {account.admin ? (
-                    <a href="/admin">AI settings</a>
-                  ) : (
-                    <span>{account.credits} AI edits left</span>
-                  )}
+                  {account.admin && <a href="/admin">AI settings</a>}
+                  {!preview && <a href="/sharing">Share wardrobe</a>}
                 </div>
                 <label>
                   Display name
@@ -1120,47 +1113,10 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
               </>
             )}
             {modal === "AI setup" && (
-              <>
-                <p>
-                  {account.admin
-                    ? "Set the server API key and redeploy to enable garment processing."
-                    : "AI needs activation by the administrator. Your free credits are untouched."}
-                </p>
-                {account.admin ? (
-                  <a
-                    className="primary"
-                    target="_blank"
-                    rel="noopener"
-                    href="/admin"
-                  >
-                    AI settings
-                  </a>
-                ) : (
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      work("Sending", async () => {
-                        await send("request");
-                        tell("Activation requested");
-                      })
-                    }
-                  >
-                    Request activation
-                  </button>
-                )}
-                <button
-                  className="wide"
-                  onClick={() =>
-                    work("Checking", async () => {
-                      const a = await (await fetch("/api")).json();
-                      if (a.email) A(a);
-                      M(photo ? "Add photos" : "");
-                    })
-                  }
-                >
-                  Return to review
-                </button>
-              </>
+              <p>
+                Set the server API key in the deployment environment to enable
+                style analysis.
+              </p>
             )}
             {modal === "Add photos" && !photo && (
               <>
@@ -1233,75 +1189,46 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                     alt={draft.name}
                   />
                 )}
-                {photo &&
-                  draft.kind === "piece" &&
-                  account.ai &&
-                  !account.admin &&
-                  !account.credits && (
-                    <a className="wide" href="/pricing" target="_blank">
-                      No AI credits left · View pricing
-                    </a>
-                  )}
-                {!preview &&
-                  photo &&
-                  draft.kind === "piece" &&
-                  (!account.ai || account.admin || account.credits > 0) && (
-                    <>
+                {!preview && photo && draft.kind === "piece" && (
+                  <>
+                    <Nano
+                      photo={photo}
+                      disabled={!!busy}
+                      run={work}
+                      apply={async (blob) => {
+                        const next = await resize(blob);
+                        B(next.file);
+                        tell("Edited photo ready");
+                      }}
+                    />
+                    {original && photo !== original && (
                       <button
-                        disabled={!!busy}
                         className="wide"
-                        onClick={() =>
-                          !account.ai
-                            ? M("AI setup")
-                            : work("Steaming and tagging", async () => {
-                                const d = await post("edit", undefined, photo);
-                                if (!account.admin)
-                                  A({
-                                    ...account,
-                                    credits: Math.max(0, account.credits - 1),
-                                  });
-                                B(
-                                  (
-                                    await resize(
-                                      await (await fetch(d.image)).blob(),
-                                    )
-                                  ).file,
-                                );
-                                D({ ...draft, ...d.tags });
-                                tell(
-                                  d.tags.name
-                                    ? "Review the generated details"
-                                    : "Edited photo ready. Add details manually.",
-                                );
-                              })
-                        }
+                        disabled={!!busy}
+                        onClick={() => B(original)}
                       >
-                        <Sparkles />
-                        {account.ai
-                          ? account.admin
-                            ? "Steam & tag · Admin"
-                            : "Steam & tag · " + account.credits + " left"
-                          : "Activate AI processing"}
+                        Restore original
                       </button>
-                      {account.ai && (
-                        <p>
-                          Sends this photo to OpenAI.{" "}
-                          {account.admin
-                            ? "Provider fees apply."
-                            : "Each successful generation uses one credit."}
-                        </p>
-                      )}
-                    </>
-                  )}
+                    )}
+                  </>
+                )}
                 {photo && draft.kind === "piece" && (
                   <>
                     <p>
                       Estimated color · {draft.color}. Choose a type to draft
-                      the name and description.
+                      the name.
                     </p>
                     <div className="chips">
                       {(types[cats.indexOf(draft.cat!)] || []).map((t) => (
-                        <button key={t} onClick={() => D(describe(draft, t))}>
+                        <button
+                          key={t}
+                          onClick={() =>
+                            D({
+                              ...draft,
+                              name: [draft.color, t].join(" ").trim(),
+                            })
+                          }
+                        >
                           {t}
                         </button>
                       ))}
@@ -1349,7 +1276,9 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                   </div>
                 )}
                 <label>
-                  {draft.kind === "piece" ? "Description" : "Notes"}
+                  {draft.kind === "piece"
+                    ? "Your description (optional)"
+                    : "Notes (optional)"}
                   <textarea
                     maxLength={1400}
                     rows={3}
@@ -1358,6 +1287,36 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                     onChange={(e) => D({ ...draft, note: e.target.value })}
                   />
                 </label>
+                {draft.description && (
+                  <div className="notice">
+                    <strong>Description</strong>
+                    <p>{draft.description}</p>
+                  </div>
+                )}
+                {!preview &&
+                  account.ai &&
+                  draft.kind === "piece" &&
+                  draft.sample == null && (
+                    <>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={generate}
+                          disabled={!!busy}
+                          onChange={(event) =>
+                            setGenerate(event.target.checked)
+                          }
+                        />{" "}
+                        {draft.description ? "Update" : "Generate"} description
+                        on save
+                      </label>
+                      <p>
+                        {generate
+                          ? "AI combines a caption of your photo with the details above. The resulting description is visible to invited viewers."
+                          : "Save without a generated description. Your own notes stay private."}
+                      </p>
+                    </>
+                  )}
                 <div className="row flow">
                   {draft.id && draft.sample == null && (
                     <button
@@ -1395,8 +1354,16 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                         const y = await save(
                           draft,
                           modal === "Add photos" ? photo : undefined,
+                          !preview &&
+                            account.ai &&
+                            draft.kind === "piece" &&
+                            draft.sample == null
+                            ? generate
+                            : undefined,
                         );
                         if (photo && queue.length) {
+                          if (y.descriptionFailed)
+                            tell("Saved without a new AI description.");
                           if (demo && draft.kind === "piece") L([]);
                           B(undefined);
                           await pick(queue);
@@ -1414,7 +1381,11 @@ export default function Wardrobe({ preview = false }: { preview?: boolean }) {
                           );
                           M("");
                         }
-                        tell("Saved");
+                        tell(
+                          y.descriptionFailed
+                            ? "Saved. AI description unavailable."
+                            : "Saved",
+                        );
                       })
                     }
                   >

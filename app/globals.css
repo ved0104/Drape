@@ -926,3 +926,36 @@ footer a:hover,
     font-size: 40px;
   }
 }
+
+.invite {
+  padding: 16px 0;
+  border-bottom: 1px solid #ddd;
+  overflow-wrap: anywhere;
+}
+.invite .row {
+  margin-top: 10px;
+}
+.shared {
+  padding-top: 40px;
+  overflow-wrap: anywhere;
+}
+.shared h2,
+.shared .grid {
+  margin-top: 26px;
+}
+.shared article p {
+  line-height: 1.5;
+  margin: 6px 0;
+}
+.shared h3 {
+  margin: 12px 0 4px;
+}
+.dialog .notice {
+  line-height: 1.5;
+}
+.shareLink {
+  margin: 10px 0 0;
+  color: #465633;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
